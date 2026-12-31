@@ -1,0 +1,29 @@
+[
+  {"number": "1.0", "accepted": true},
+  {"number": "1e2", "accepted": true},
+  {"number": "4.50", "accepted": true},
+  {"number": "-0", "accepted": true},
+  {"number": "0.1", "accepted": true},
+  {"number": "0.30000000000000004", "accepted": true},
+  {"number": "9007199254740992", "accepted": true},
+
+  {"number": "9007199254740993", "accepted": false},
+  {"number": "0.10000000000000001", "accepted": false},
+  {"number": "1e-400", "accepted": false},
+  {"number": "1e400", "accepted": false},
+
+  {"number": "-9007199254740992", "accepted": true},
+  {"number": "1E23", "accepted": true},
+  {"number": "100000000000000000000000", "accepted": true},
+  {"number": "5e-324", "accepted": true},
+  {"number": "1.7976931348623157e308", "accepted": true},
+  {"number": "0e999999999999999999999", "accepted": true},
+  {"number": "0.00012300e4", "accepted": true},
+  {"number": "1152921504606847000", "accepted": true},
+
+  {"number": "-9007199254740993", "accepted": false},
+  {"number": "1152921504606846976", "accepted": false},
+  {"number": "1.7976931348623158e308", "accepted": false},
+  {"number": "1e999999999", "accepted": false},
+  {"number": "1e-999999999999999999999", "accepted": false}
+]

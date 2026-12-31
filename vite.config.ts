@@ -4,12 +4,15 @@ export default defineConfig({
   fmt: {
     printWidth: 80,
     sortImports: { order: "asc" },
-    // Written by ghostrider, in its own layout.
+    // These files keep their own layout: what ghostrider writes, and the test
+    // data and decision records, which must stay byte for byte.
     ignorePatterns: [
       ".github/ISSUE_TEMPLATE/**",
       ".grd/**",
       "CLAUDE.md",
       "LEARNING.md",
+      "docs/adr/**",
+      "testdata/**",
     ],
   },
   lint: {

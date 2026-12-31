@@ -22,7 +22,7 @@
   },
   "scripts": {
     "check": "vp check",
-    "test": "vp test run",
+    "test": "vp pack && vp test run",
     "build": "vp pack"
   },
   "devDependencies": {

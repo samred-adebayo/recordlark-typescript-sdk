@@ -1,0 +1,12 @@
+[
+  {"case": "id", "id": "org_99", "times": 1, "name": "", "reason": ""},
+  {"case": "id and name", "id": "org_99", "times": 1, "name": "Acme", "reason": ""},
+  {"case": "name without id", "id": "", "times": 1, "name": "Acme", "reason": "is required when there is a tenant"},
+  {"case": "id of one space", "id": " ", "times": 1, "name": "", "reason": ""},
+  {"case": "a 255 times", "id": "a", "times": 255, "name": "", "reason": ""},
+  {"case": "a 256 times", "id": "a", "times": 256, "name": "", "reason": "must be at most 255 characters"},
+  {"case": "é 255 times", "id": "é", "times": 255, "name": "", "reason": ""},
+  {"case": "é 256 times", "id": "é", "times": 256, "name": "", "reason": "must be at most 255 characters"},
+  {"case": "😀 255 times", "id": "😀", "times": 255, "name": "", "reason": ""},
+  {"case": "😀 256 times", "id": "😀", "times": 256, "name": "", "reason": "must be at most 255 characters"}
+]
