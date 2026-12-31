@@ -11,8 +11,11 @@ export interface Config {
    */
   apiKey?: string;
   /**
-   * Called for an event that is lost. Nothing calls it yet, because nothing is
-   * sent yet.
+   * Called for an event that is lost after record accepted it. Without it, one
+   * line goes to console.error. It is also called with the number of events that
+   * wait when Node.js ends the program. Only what runs at once works then: an
+   * onError that writes to a network or awaits something reports nothing. A
+   * program killed by a signal, or a crash of Node.js itself, can't report.
    */
   onError?: (failure: Failure) => void;
   /**
@@ -28,15 +31,48 @@ export interface Config {
   /** How many events may wait in memory. If 0 or left out, 10,000. */
   maxWaiting?: number;
   /**
-   * How long to wait for an event to be saved, in milliseconds. If 0 or left
-   * out, 5,000. At most 2,147,483,647.
+   * How long recordAndWait tries to save an event, in milliseconds, unless its
+   * timeout option says otherwise. If 0 or left out, 5,000. At most
+   * 2,147,483,647.
    */
   waitTimeout?: number;
   /** Checks and redacts events, but sends nothing. */
   off?: boolean;
+  /**
+   * Sends the requests, instead of the fetch of Node.js. It must obey
+   * redirect: "manual": a fetch that follows a redirect can hand the API key to
+   * another address.
+   */
+  fetch?: Fetch;
 }
 
-/** An event that was lost. */
+// AbortSignal where there is one, so that the built types need no Node or DOM
+// types.
+type Signal = typeof globalThis extends { AbortSignal: { prototype: infer S } }
+  ? S
+  : unknown;
+
+/** The parts of fetch that the client uses. */
+export type Fetch = (
+  url: string,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body: string;
+    redirect: "manual";
+    signal: Signal;
+  },
+) => Promise<{
+  status: number;
+  type?: string;
+  body?: { cancel(): Promise<unknown> } | null;
+  text(): Promise<string>;
+}>;
+
+/**
+ * What was lost: one event, or with neither dedupeKey nor action all that were
+ * left at close or at the end of the program.
+ */
 export interface Failure {
   dedupeKey?: string;
   action?: string;
@@ -54,6 +90,8 @@ export interface Settings {
   redact: string[];
   maxWaiting: number;
   waitTimeout: number;
+  /** The app's own fetch, or undefined for the one of Node.js. */
+  fetch: Fetch | undefined;
 }
 
 const defaultMaxWaiting = 10_000;
@@ -70,6 +108,7 @@ const knownSettings: Record<keyof Config, true> = {
   maxWaiting: true,
   waitTimeout: true,
   off: true,
+  fetch: true,
 };
 
 // An error names the setting and never repeats its value.
@@ -108,6 +147,10 @@ export function readConfig(config: unknown): Settings {
   if (onError !== undefined && typeof onError !== "function") {
     throw wrong("onError", "must be a function");
   }
+  const { fetch } = given;
+  if (fetch !== undefined && typeof fetch !== "function") {
+    throw wrong("fetch", "must be a function");
+  }
   if (!Array.isArray(redact)) throw wrong("redact", "must be a list of names");
   const names = Array.from(redact as unknown[], (name) => {
     if (typeof name !== "string") {
@@ -144,6 +187,7 @@ export function readConfig(config: unknown): Settings {
     redact: names,
     maxWaiting: maxWaiting || defaultMaxWaiting,
     waitTimeout: waitTimeout || defaultWaitTimeout,
+    fetch: fetch as Settings["fetch"],
   };
 }
 
