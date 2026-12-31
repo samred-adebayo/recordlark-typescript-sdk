@@ -1,0 +1,66 @@
+# Runs the commands of the Verification block of CLAUDE.md on every supported
+# version of Node.js.
+#
+# This workflow runs a pull request's code. Keep the trigger pull_request, never
+# pull_request_target, give no job a secret, and give no job a permission to
+# write.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its older run.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: verify (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: |
+          range=$(jq -er '.devEngines.packageManager.version' package.json)
+          npm install --global "pnpm@$range"
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Print the versions
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Check
+        run: pnpm run check
+
+      - name: Test
+        run: pnpm run test
+
+      - name: Build
+        run: pnpm run build

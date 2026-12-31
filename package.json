@@ -1,0 +1,43 @@
+{
+  "name": "recordlark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Record audit events in Recordlark from a Node.js server.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "check": "vp check",
+    "test": "vp test run",
+    "build": "vp pack"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "~7.1.2",
+    "vite-plus": "1.12.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": ">=12.0.0 <13.0.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

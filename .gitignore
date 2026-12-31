@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# Claude Code's settings on this computer
+.claude/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+.zed
+.runs/
+.grd/BASELINE.md
+.grd/lessons.md

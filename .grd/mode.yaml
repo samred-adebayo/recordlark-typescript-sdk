@@ -1,0 +1,25 @@
+# .grd/mode.yaml: who writes the code in this project.
+# Agents can't edit this file or run `grd mode` (learn-guard). Change it yourself: grd mode <mode>
+mode: ship       # small | ship | learn
+core: []             # learn mode: paths that are always mine, e.g. - internal/ingest/**
+parallel: 1          # how many approved issues the cycle builds at once (1 = one at a time)
+# What the cycle may do without me. Without the line: nothing, I add plan-approved and I merge.
+#   auto: approve          a plan that passes every rule is approved and built (ADR 0009)
+#   auto: merge            its own pull request is merged when the Verifier passed that commit,
+#                          CI is green on it and every rule holds (ADR 0010). No CI, no merge.
+#                          Issues are then built one at a time, whatever parallel says
+#   auto: approve, merge   both
+# It counts once this file is committed. The no-auto label keeps one issue's plan and its
+# merge mine.
+# auto: approve
+# Learn issues: the only files agents may write, as patterns. "*.test.ts" is a file name in any
+# folder, "tests/" a folder at any depth, "/tests/" one at the top. Without this line: Go's.
+tests: ["*.test.ts", "testdata/"]
+# Folders outside this project agents may change. Anything else outside stays
+# as it is, in every mode. A path starts from this project's main checkout.
+# outside:
+#   - ../folder: what it is
+# Related GitHub repositories agents may read (as a copy of the default
+# branch) and, after your yes, file issues in. They never change them.
+linked:
+  - samred-adebayo/recordlark-go-sdk: the public Go SDK, whose names, behaviour and test data this SDK follows
