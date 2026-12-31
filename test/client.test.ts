@@ -63,6 +63,28 @@ test.each([
   }
 });
 
+test("the printed forms of a client that holds waiting events", () => {
+  const client = new Client({
+    url,
+    apiKey,
+    fetch: () => new Promise(() => {}),
+    onError: () => {},
+  });
+  client.record(
+    { action: "EVENT-VALUE", actor: { id: "u" } },
+    { dedupeKey: "DEDUPE-VALUE" },
+  );
+
+  expect(inspect(client)).toBe("recordlark client for audit.example.com:8443");
+  const holder = { client, list: [client] };
+  for (const text of [...printed(client), ...printed(holder)]) {
+    for (const part of ["SECR", "/base", "EVENT-VALUE", "DEDUPE-VALUE"]) {
+      expect(text).not.toContain(part);
+    }
+  }
+  client.close({ timeout: 0 }).catch(() => {});
+});
+
 test("refuses wrong settings", () => {
   expect(() => new Client({ url })).toThrow("apiKey");
 });

@@ -4,7 +4,7 @@ import { format, inspect } from "node:util";
 
 import { expect, test } from "vite-plus/test";
 
-import { readConfig } from "../src/config.js";
+import { type Fetch, readConfig } from "../src/config.js";
 
 const url = "https://audit.example.com:8443/base";
 const apiKey = "rk_SECRET-KEY";
@@ -108,6 +108,8 @@ test.each([
   ["off as the text false", { ...on, off: "false" }, "off"],
   ["off as null", { ...on, off: null }, "off"],
   ["an unknown setting", { ...on, redcat: ["audit-name"] }, "redcat"],
+  ["fetch of the wrong type", { ...on, fetch: "audit-fetch" }, "fetch"],
+  ["off with fetch as null", { off: true, fetch: null }, "fetch"],
 ])("refuses %s", (_name, config, setting) => {
   const error = refusal(config);
   expect(error.message).toContain(`recordlark: ${setting} `);
@@ -176,6 +178,13 @@ test("off needs no address or key, and checks neither", () => {
     readConfig({ off: true, url: "not an address", apiKey: " " }).off,
   ).toBe(true);
   expect(readConfig({ off: true, url: 1, apiKey: 2 }).off).toBe(true);
+});
+
+test("keeps the app's own fetch, and takes the one of Node.js", () => {
+  // The type check fails here if globalThis.fetch is not a Fetch.
+  const fetch: Fetch = globalThis.fetch;
+  expect(readConfig({ ...on, fetch }).fetch).toBe(fetch);
+  expect(readConfig(on).fetch).toBeUndefined();
 });
 
 test("copies the list of names", () => {
