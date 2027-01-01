@@ -2,6 +2,7 @@ import { Console } from "node:console";
 import { readFileSync } from "node:fs";
 import { Writable } from "node:stream";
 import { format, inspect } from "node:util";
+import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vite-plus/test";
 
@@ -922,7 +923,17 @@ function throwing() {
   };
 }
 
+// An object of a class that JSON writes as {}.
+class Private {
+  readonly #secret = "s";
+  peek(): string {
+    return this.#secret;
+  }
+}
+
 const values: [string, unknown][] = [
+  ["a Headers", new Headers([["a", "b"]])],
+  ["an object with only private fields", new Private()],
   ["undefined", undefined],
   ["null", null],
   ["an empty text", ""],
@@ -1045,3 +1056,333 @@ test.each(places.filter(([place]) => place !== "the event"))(
     }
   },
 );
+
+class PrivateWithGetter {
+  readonly #secret = "s";
+  get secret(): string {
+    return this.#secret;
+  }
+}
+
+class Empty {}
+
+class OnlyUndefined {
+  a = undefined;
+}
+
+function formData(): FormData {
+  const form = new FormData();
+  form.append("a", "b");
+  return form;
+}
+
+const refusedObjects: [string, unknown][] = [
+  ["a URLSearchParams", new URLSearchParams("a=b")],
+  ["a Headers", new Headers([["a", "b"]])],
+  ["a FormData", formData()],
+  ["a Blob", new Blob(["a"])],
+  ["a File", new File(["a"], "a.txt")],
+  [
+    "a Request",
+    new Request("https://h.example", { method: "POST", body: "a" }),
+  ],
+  ["a Response", new Response("a")],
+  ["a ReadableStream", new ReadableStream()],
+  ["an AbortSignal", new AbortController().signal],
+  ["a WeakRef", new WeakRef({ a: 1 })],
+  ["a list iterator", [1, 2][Symbol.iterator]()],
+  ["an Intl.NumberFormat", new Intl.NumberFormat("en")],
+  ["only private fields", new Private()],
+  ["private fields and a getter", new PrivateWithGetter()],
+  ["an empty class", new Empty()],
+  ["only an undefined property", new OnlyUndefined()],
+  ["a Headers from toJSON", { toJSON: () => new Headers([["a", "b"]]) }],
+];
+
+const openPlaces: Place[] = [
+  ["metadata", (value) => smallEvent({ metadata: value })],
+  ["metadata.x", (value) => smallEvent({ metadata: { x: value } })],
+  ["metadata.x.y", (value) => smallEvent({ metadata: { x: { y: value } } })],
+  ["metadata.x.1", (value) => smallEvent({ metadata: { x: [1, value] } })],
+  [
+    "actor.metadata",
+    (value) => smallEvent({ actor: { id: "u", metadata: value } }),
+  ],
+  [
+    "actor.metadata.x",
+    (value) => smallEvent({ actor: { id: "u", metadata: { x: value } } }),
+  ],
+  [
+    "targets.0.metadata",
+    (value) => smallEvent({ targets: [{ metadata: value }] }),
+  ],
+  [
+    "targets.0.metadata.x",
+    (value) => smallEvent({ targets: [{ metadata: { x: value } }] }),
+  ],
+  [
+    "changes.n.from",
+    (value) => smallEvent({ changes: { n: { from: value } } }),
+  ],
+  ["changes.n.to", (value) => smallEvent({ changes: { n: { to: value } } })],
+  [
+    "changes.n.to.a.0",
+    (value) => smallEvent({ changes: { n: { to: { a: [value] } } } }),
+  ],
+];
+
+test.each(refusedObjects)(
+  "refuses an object with %s in every open place",
+  (_name, value) => {
+    for (const [name, event] of openPlaces) {
+      const error = refusal(event(value));
+      expect(error.fields).toEqual({ [name]: notJSON });
+      expect(error.reason).toBe("");
+    }
+  },
+);
+
+const fixedPlaces: Place[] = [
+  ["changes", (value) => smallEvent({ changes: value })],
+  ["changes.n", (value) => smallEvent({ changes: { n: value } })],
+  ["targets.1", (value) => smallEvent({ targets: [{}, value] })],
+  ["context", (value) => smallEvent({ context: value })],
+  ["tenant", (value) => smallEvent({ tenant: value })],
+  ["actor", (value) => smallEvent({ actor: value })],
+  [
+    "actor.onBehalfOf",
+    (value) => smallEvent({ actor: { id: "u", onBehalfOf: value } }),
+  ],
+];
+
+test.each(fixedPlaces)("refuses an object of a class as %s", (name, event) => {
+  for (const value of [new Headers([["a", "b"]]), new Private()]) {
+    const error = refusal(event(value));
+    expect(error.fields).toEqual({ [name]: notJSON });
+    expect(error.reason).toBe("");
+  }
+});
+
+test("refuses changes of a class with only an undefined property", () => {
+  const error = refusal(smallEvent({ changes: new OnlyUndefined() }));
+  expect(error.fields).toEqual({ changes: notJSON });
+});
+
+class Point {
+  x = 1;
+}
+
+class OnlyNull {
+  x = null;
+}
+
+test.each<[string, unknown, string]>([
+  ["a plain object", {}, "{}"],
+  ["an object without a prototype", Object.create(null), "{}"],
+  ["an object from node:vm", runInNewContext("({})"), "{}"],
+  ["a plain object with an undefined property", { a: undefined }, "{}"],
+  ["an object of a class with a value", new Point(), '{"x":1}'],
+  ["an object of a class with null", new OnlyNull(), '{"x":null}'],
+  ["a URL", new URL("https://h.example/p"), '"https://h.example/p"'],
+  ["a Buffer", Buffer.from("a"), '{"type":"Buffer","data":[97]}'],
+])("accepts %s", (_name, value, json) => {
+  const start = '{"action":"a","actor":{"id":"u"}';
+  expect(encode(smallEvent({ metadata: { x: value } }))).toBe(
+    `${start},"metadata":{"x":${json}}}`,
+  );
+  expect(encode(smallEvent({ changes: { n: { to: value } } }))).toBe(
+    `${start},"changes":{"n":{"to":${json}}}}`,
+  );
+});
+
+test("keeps an empty target", () => {
+  expect(encode(smallEvent({ targets: [{}] }))).toBe(
+    '{"action":"a","actor":{"id":"u"},"targets":[{}]}',
+  );
+});
+
+class GetterTenant {
+  readonly #id = "t";
+  readonly #name = "n";
+  get id(): string {
+    return this.#id;
+  }
+  get name(): string {
+    return this.#name;
+  }
+}
+
+class GetterActor {
+  readonly #id = "u";
+  get type(): string {
+    return "user";
+  }
+  get id(): string {
+    return this.#id;
+  }
+  get name(): string {
+    return "n";
+  }
+  get email(): string {
+    return "e";
+  }
+  get onBehalfOf(): unknown {
+    return { id: "b" };
+  }
+  get metadata(): unknown {
+    return { m: 1 };
+  }
+}
+
+class GetterChange {
+  readonly #from = 1;
+  get from(): number {
+    return this.#from;
+  }
+  get to(): number {
+    return 2;
+  }
+}
+
+test("sends in full what getters of a class give", () => {
+  const event = {
+    action: "a",
+    tenant: new GetterTenant(),
+    actor: new GetterActor(),
+    changes: { n: new GetterChange() },
+  };
+  expect(encode(event)).toBe(
+    '{"action":"a","tenant":{"id":"t","name":"n"},"actor":{"type":"user","id":"u","name":"n","email":"e","onBehalfOf":{"id":"b"},"metadata":{"m":1}},"changes":{"n":{"from":1,"to":2}}}',
+  );
+});
+
+class UnsetOwn {
+  id = undefined;
+  ip = undefined;
+}
+
+class UnsetGetters {
+  readonly #value: string | undefined = undefined;
+  get type(): string | undefined {
+    return this.#value;
+  }
+  get id(): string | undefined {
+    return this.#value;
+  }
+  get name(): string | undefined {
+    return this.#value;
+  }
+  get ip(): string | undefined {
+    return this.#value;
+  }
+}
+
+test.each<[string, unknown]>([
+  ["its own unset fields", new UnsetOwn()],
+  ["getters that give undefined", new UnsetGetters()],
+])("reads an object of a class with %s as unset", (_name, value) => {
+  for (const change of [
+    { context: value },
+    { tenant: value },
+    { actor: { id: "u", onBehalfOf: value } },
+  ]) {
+    expect(encode(smallEvent(change))).toBe(small);
+  }
+  expect(encode(smallEvent({ targets: [value] }))).toBe(
+    '{"action":"a","actor":{"id":"u"},"targets":[{}]}',
+  );
+  expect(refusal(smallEvent({ actor: value })).fields).toEqual({
+    "actor.id": noID,
+  });
+});
+
+test("reads a Blob as a target or a party by its type only", () => {
+  const blob = new Blob(["a"]);
+  expect(encode(smallEvent({ targets: [blob] }))).toBe(
+    '{"action":"a","actor":{"id":"u"},"targets":[{}]}',
+  );
+  expect(encode(smallEvent({ actor: { id: "u", onBehalfOf: blob } }))).toBe(
+    small,
+  );
+});
+
+test("refuses only the property at fault", () => {
+  class WithFunction {
+    f = () => 1;
+  }
+  class WithThrowingProperty {
+    constructor() {
+      Object.defineProperty(this, "a", {
+        enumerable: true,
+        get() {
+          throw new Error("MARKER");
+        },
+      });
+    }
+  }
+  class WithThrowingGetter {
+    get id(): string {
+      throw new Error("MARKER");
+    }
+  }
+  for (const [value, name] of [
+    [new WithFunction(), "metadata.x.f"],
+    [new WithThrowingProperty(), "metadata.x.a"],
+  ] as const) {
+    const error = refusal(smallEvent({ metadata: { x: value } }));
+    expect(error.fields).toEqual({ [name]: notJSON });
+  }
+  const error = refusal(smallEvent({ tenant: new WithThrowingGetter() }));
+  expect(error.fields).toEqual({ "tenant.id": notJSON });
+});
+
+test("refuses the same object under each of its names", () => {
+  const value = new Private();
+  const error = refusal(smallEvent({ metadata: { a: value, b: value } }));
+  expect(error.fields).toEqual({
+    "metadata.a": notJSON,
+    "metadata.b": notJSON,
+  });
+});
+
+test("sends an object of a class that holds only a secret", () => {
+  class Secret {
+    password = "p";
+  }
+  expect(encode(smallEvent({ metadata: { x: new Secret() } }))).toBe(
+    '{"action":"a","actor":{"id":"u"},"metadata":{"x":{"password":"[redacted]"}},"redacted":["metadata.x.password"]}',
+  );
+});
+
+test("gives one reason for a class with only a U+0000 key", () => {
+  class BadKey {
+    "a\u0000" = 1;
+  }
+  const error = refusal(smallEvent({ metadata: { x: new BadKey() } }));
+  expect(error.fields).toEqual({ "metadata.x": nul });
+});
+
+function fail(): never {
+  throw new Error("MARKER");
+}
+
+// The first call is the check for an Error, so this one fails at a later one.
+function failsLater(): object {
+  let calls = 0;
+  return new Proxy(new Empty(), {
+    getPrototypeOf: (target) =>
+      calls++ === 0 ? Reflect.getPrototypeOf(target) : fail(),
+  });
+}
+
+test.each<[string, Change]>([
+  [
+    "its prototype",
+    { metadata: { x: new Proxy({}, { getPrototypeOf: fail }) } },
+  ],
+  ["its prototype, later", { metadata: { x: failsLater() } }],
+  ["a name", { context: new Proxy(new Headers(), { has: fail }) }],
+])("drops what a Proxy throws when asked for %s", (_name, change) => {
+  const error = refusal(smallEvent(change));
+  expect(printed(error)).not.toContain("MARKER");
+});

@@ -147,6 +147,29 @@ test.each<[string, unknown]>([
   expect(encodeEvent(event, [])).toBe(start + whole);
 });
 
+class Private {
+  readonly #secret = hidden;
+  peek(): string {
+    return this.#secret;
+  }
+}
+
+test.each<[string, unknown]>([
+  ["a Headers", new Headers([["a", hidden]])],
+  ["an object with only private fields", new Private()],
+])("hides %s, which would be refused elsewhere", (_name, value) => {
+  for (const key of ["password", "token", "apiKey"]) {
+    const event = smallEvent({ metadata: { [key]: value } });
+    expect(encodeEvent(event, ["apiKey"])).toBe(
+      `${start},"metadata":{"${key}":"[redacted]"},"redacted":["metadata.${key}"]}`,
+    );
+  }
+  const event = smallEvent({ changes: { token: value } });
+  expect(encodeEvent(event, [])).toBe(
+    `${start},"changes":{"token":"[redacted]"},"redacted":["changes.token"]}`,
+  );
+});
+
 test("never reads or converts a hidden value", () => {
   let converted = false;
   const metadata = {

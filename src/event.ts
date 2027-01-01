@@ -4,7 +4,8 @@
 /**
  * One thing that happened, as an app records it. action and actor.id are
  * required, but no id when the actor is anonymous, and a tenant with a name
- * needs its id. An optional field that is unset or empty is not sent. A field
+ * needs its id. An optional field that is unset or empty is left out, but an
+ * object of a class that holds nothing the package can read is refused. A field
  * that is not listed here is refused.
  *
  * Import this type: without the import, Event means the global type of that
@@ -30,7 +31,9 @@ export interface Event {
 
 /**
  * The app's customer that the event belongs to. id is required when name is set,
- * and can be at most 255 characters. A tenant with neither is not sent.
+ * and can be at most 255 characters. A tenant with both unset is left out, but
+ * an object of a class that has no property and neither field, such as a
+ * Headers, is refused.
  */
 export interface Tenant {
   id?: string;

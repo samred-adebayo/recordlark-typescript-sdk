@@ -1,4 +1,5 @@
 import { Console } from "node:console";
+import { readFileSync } from "node:fs";
 import { Writable } from "node:stream";
 import { format, inspect } from "node:util";
 
@@ -192,4 +193,47 @@ test("copies the list of names", () => {
   const settings = readConfig({ off: true, redact });
   redact[0] = "changed";
   expect(settings.redact).toEqual(["apiKey"]);
+});
+
+// Each address with the answers of the Go SDK and of this package.
+const addresses: [string, string, string][] = [
+  ["https://a:99999", "accepts", "refuses"],
+  ["http://256.1.1.1", "accepts", "refuses"],
+  ["http://4294967296", "accepts", "refuses"],
+  ["https://h.example/a b", "accepts", "refuses"],
+  ["https://h.example/a\\b", "accepts", "refuses"],
+  ["https://h.example?q=%zz", "accepts", "refuses"],
+  ["https://[::1%25en0]", "accepts", "refuses"],
+  ["https://a<b", "accepts", "refuses"],
+  ["https://a%41", "refuses", "accepts"],
+  ["https://a{b}", "refuses", "accepts"],
+];
+
+test.each(addresses)("judges %s as documented", (address, _go, answer) => {
+  const config = { url: address, apiKey };
+  if (answer === "accepts") expect(() => readConfig(config)).not.toThrow();
+  else {
+    expect(refusal(config).message).toBe(
+      "recordlark: url must be an http or https address with a host and no user name or password",
+    );
+  }
+});
+
+test("the document lists the same addresses and answers", () => {
+  const document = readFileSync(
+    new URL("../docs/differences-from-go.md", import.meta.url),
+    "utf8",
+  );
+  const section = document
+    .split(/^## /m)
+    .find((part) => part.startsWith("Service addresses\n"));
+  expect(section).toBeDefined();
+  const row =
+    /^\|\s*`([^`]+)`\s*\|\s*(accepts|refuses)\s*\|\s*(accepts|refuses)\s*\|/gm;
+  const rows = [...(section ?? "").matchAll(row)].map((match) =>
+    match.slice(1),
+  );
+  expect(rows).toEqual(addresses);
+  // No example outside the table.
+  expect(section?.match(/https?:\/\//g)).toHaveLength(addresses.length);
 });
