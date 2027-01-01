@@ -77,6 +77,8 @@ An app that calls `process.removeAllListeners("exit")` while events wait also
 removes the client's listener, so nothing is reported. Nor can the client listen
 if a `newListener` listener of the app on `process` throws each time the client
 adds its `exit` listener. The events are still sent.
+Nor is there a report if such a listener, each time,
+records an event and then ends the program.
 
 Reason: a timer that waits to send does not keep a Node.js program alive, so a
 forgotten `close` would otherwise lose events without a word.
@@ -151,8 +153,14 @@ returns.
 
 An object of a class without `toJSON` is refused too, with the same reason, when
 none of its properties has a value JSON can hold, such as a `Headers`, a
-`URLSearchParams` or an object with only `#private` fields. Pass its content
-instead, such as `Object.fromEntries(headers)`.
+`URLSearchParams` or an object with only `#private` fields. So in metadata and
+changes, an object of an app's own class with
+nothing set in it is refused, where a plain `{}` is accepted.
+
+Pass the values by name instead, such as
+`{ userAgent: headers.get("user-agent") }`. Never pass a whole set of headers,
+such as the entries of a `Headers` in a plain object: it holds cookies and the
+authorization header, which are not hidden.
 
 A tenant, actor, context, `onBehalfOf`, target or change is judged by its known
 fields: an object of a class is refused there only when it has no property of its

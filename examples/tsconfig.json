@@ -1,0 +1,12 @@
+{
+  // For pnpm run check, which runs where nothing is built: recordlark is the
+  // source here. The tests check the examples against the packed package, and
+  // with exactOptionalPropertyTypes, which here would judge src too.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "recordlark": ["../src/index.ts"] },
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "include": ["*.ts"]
+}
