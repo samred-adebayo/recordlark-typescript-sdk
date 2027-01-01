@@ -178,7 +178,7 @@ class Encoder {
       context: (context, path) => this.#context(context, path),
       metadata: (metadata, path) => this.#metadata(metadata, path),
     };
-    const copy = this.#record(value, [], table);
+    const { copy } = this.#record(value, [], table);
     if (copy["action"] === undefined && !this.fields.has("action")) {
       this.#fail(["action"], required);
     }
@@ -322,7 +322,8 @@ class Encoder {
   }
 
   // Copies an object whose fields are those of table, and no others. value is
-  // what #resolve gave.
+  // what #resolve gave. An object of a class that has no property and none of
+  // those fields is refused.
   #object(
     value: unknown,
     path: Path,
@@ -330,13 +331,30 @@ class Encoder {
   ): Copy | undefined {
     if (value === threw || isUnset(value)) return;
     if (!isObject(value)) return this.#fail(path, notObject);
-    return this.#record(value, path, table);
+    const { copy, nothingRead } = this.#record(value, path, table);
+    // The names are looked for with in, which reads no value.
+    if (
+      nothingRead &&
+      isOfClass(value) &&
+      !Object.keys(table).some((name) => name in value)
+    ) {
+      return this.#fail(path, notJSON);
+    }
+    return copy;
   }
 
-  #record(object: object, path: Path, table: Record<string, Field>): Copy {
+  // nothingRead tells that every field of table read as undefined and that the
+  // object has no key.
+  #record(
+    object: object,
+    path: Path,
+    table: Record<string, Field>,
+  ): { copy: Copy; nothingRead: boolean } {
     const copy = Object.create(null) as Copy;
+    let nothingRead = true;
     for (const [key, field] of Object.entries(table)) {
       const value = this.#read(object, key);
+      if (value !== undefined) nothingRead = false;
       if (value === threw) {
         this.#fail([...path, key], notJSON);
         continue;
@@ -344,18 +362,21 @@ class Encoder {
       const sent = field(value, [...path, key]);
       if (sent !== undefined) copy[key] = sent;
     }
-    for (const key of Object.keys(object)) {
+    const keys = Object.keys(object);
+    for (const key of keys) {
       if (Object.hasOwn(table, key)) continue;
       if (this.#read(object, key) === undefined) continue;
       if (this.#checkKey(key, path)) this.#fail([...path, key], notKnown);
     }
-    return copy;
+    return { copy, nothingRead: nothingRead && keys.length === 0 };
   }
 
   // Copies each property of an object in metadata or changes, hiding those with
-  // a secret key. entry gets what #call gave, which is never undefined.
-  #entries(object: object, path: Path, entry: Field): Copy {
+  // a secret key. entry gets what #call gave, which is never undefined. An
+  // object of a class with no value in any property is refused.
+  #entries(object: object, path: Path, entry: Field): Copy | undefined {
     const copy = Object.create(null) as Copy;
+    let found = false;
     this.#ancestors.add(object);
     for (const key of Object.keys(object)) {
       const read = this.#read(object, key);
@@ -363,7 +384,9 @@ class Encoder {
       const secret = this.#isSecret(key);
       const value = secret || read === threw ? read : this.#call(read, key);
       // Nothing is sent for undefined, so its key is not checked.
-      if (value === undefined || !this.#checkKey(key, path)) continue;
+      if (value === undefined) continue;
+      found = true;
+      if (!this.#checkKey(key, path)) continue;
       const entryPath = [...path, key];
       let sent: unknown;
       if (secret) sent = this.#hide(entryPath);
@@ -372,6 +395,7 @@ class Encoder {
       if (sent !== undefined) copy[key] = sent;
     }
     this.#ancestors.delete(object);
+    if (!found && isOfClass(object)) return this.#fail(path, notJSON);
     return copy;
   }
 
@@ -534,7 +558,15 @@ function isObject(value: unknown): value is object {
   );
 }
 
-// Reports whether JSON.stringify would lose what value holds.
+// Reports whether object is of a class: its prototype has a prototype too. A
+// plain object, also one of another realm, has at most one.
+function isOfClass(object: object): boolean {
+  const prototype = Object.getPrototypeOf(object) as object | null;
+  return prototype !== null && Object.getPrototypeOf(prototype) !== null;
+}
+
+// Reports whether value is of a kind, told by its type, whose content
+// JSON.stringify would lose.
 function isDropped(value: unknown): boolean {
   return (
     typeof value === "function" ||

@@ -121,9 +121,10 @@ Reason: the service refuses such an event, so it is better refused at once.
 
 ## null and unset fields
 
-In the fields of an event, `undefined`, `null` and `""` are not sent, and neither
-is an empty tenant, context, `onBehalfOf`, metadata, changes or list of targets.
-In a change, a `null` or `undefined` `from` or `to` is not sent. Inside
+In the fields of an event, `undefined`, `null` and `""` are not sent. A tenant,
+context, `onBehalfOf`, metadata, changes or list of targets with nothing to send
+is left out too, unless it is an object of a class that is refused (see
+[below](#values-javascript-would-drop-silently)). In a change, a `null` or `undefined` `from` or `to` is not sent. Inside
 metadata, `null` and `""` are data, a property that is `undefined` is left out,
 and an `undefined` item of a list becomes `null`.
 
@@ -143,9 +144,20 @@ passes the text.
 ## Values JavaScript would drop silently
 
 Functions, symbols, `Map`, `Set`, promises, errors, regular expressions, raw
-buffers without `toJSON`, invalid dates and circular references are refused with
+buffers without `toJSON`, invalid dates and circular references get the reason
 "cannot be written as JSON". An object with `toJSON` is sent as what that
 returns.
+
+So does an object of a class without `toJSON` when none of its properties has a
+value JSON can hold, such as a `Headers`, a `URLSearchParams` or an object with
+only `#private` fields. Pass its content instead, such as
+`Object.fromEntries(headers)`.
+
+A tenant, actor, context, `onBehalfOf`, target or change is judged by its known
+fields: an object of a class is refused there only when it has no property of its
+own and none of those fields. With any of them, even an unset one, it is read as
+usual. So a `Blob`, which has a `type`, is read as a target or as `onBehalfOf`
+like an object with only a `type`, and its content is not sent.
 
 Reason: `JSON.stringify` leaves these out or writes them as `{}`, so part of the
 record would be missing without a word.
@@ -190,3 +202,29 @@ wrong type and is refused. For `maxWaiting` and `waitTimeout`, 0 also means the
 default, as in Go. When `off` is true, `url` and `apiKey` are not checked at all.
 
 Reason: Go has no missing setting, only a zero value.
+
+## Service addresses
+
+Both SDKs want an http or https address with a host and no user name or password,
+but they do not judge every address the same way. Go's answers were checked with
+Go 1.27.5.
+
+| Address                   | Go SDK  | This package | Why                                                                                                                                     |
+| ------------------------- | ------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://a:99999`         | accepts | refuses      | For `new URL` a port is at most 65535. Go does not check the range.                                                                     |
+| `http://256.1.1.1`        | accepts | refuses      | `new URL` takes a host that ends in a number for an IPv4 address, and this is not a valid one. Go takes it as a name.                   |
+| `http://4294967296`       | accepts | refuses      | `new URL` takes a host that ends in a number for an IPv4 address, and this is not a valid one. Go takes it as a name.                   |
+| `https://h.example/a b`   | accepts | refuses      | This package refuses white space anywhere, because `new URL` would rewrite it, here to `%20`.                                           |
+| `https://h.example/a\b`   | accepts | refuses      | This package refuses a backslash anywhere, because `new URL` would turn it into `/`.                                                    |
+| `https://h.example?q=%zz` | accepts | refuses      | A `%` must be followed by two hex digits. This package checks that in the whole address. Go checks it in the path but not in the query. |
+| `https://[::1%25en0]`     | accepts | refuses      | `new URL` knows no IPv6 zones.                                                                                                          |
+| `https://a<b`             | accepts | refuses      | `new URL` does not allow `<` in a host.                                                                                                 |
+| `https://a%41`            | refuses | accepts      | `new URL` decodes it to the host `aa`. Go refuses a `%` there.                                                                          |
+| `https://a{b}`            | refuses | accepts      | `new URL` allows `{` and `}` in a host. Go does not.                                                                                    |
+
+A host with an invalid `xn--` part is judged by Node.js, and not the same way in
+every version.
+
+Reason: each SDK uses the address parser of its own language, and the two follow
+different rules. This package also checks the text first, so that an address is
+not changed without a word.
