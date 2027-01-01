@@ -1,7 +1,7 @@
 /** The settings of a Client. */
 export interface Config {
   /** The service's address, http or https. Required unless off. */
-  url?: string;
+  url?: string | undefined;
   /**
    * The project's API key, printable ASCII without spaces. Required unless off.
    *
@@ -9,7 +9,7 @@ export interface Config {
    * browser, because anyone can read it there. A Client never prints the key,
    * but printing this object does.
    */
-  apiKey?: string;
+  apiKey?: string | undefined;
   /**
    * Called for an event that is lost after record accepted it. Without it, one
    * line goes to console.error. It is also called with the number of events that
@@ -17,7 +17,7 @@ export interface Config {
    * onError that writes to a network or awaits something reports nothing. A
    * program killed by a signal, or a crash of Node.js itself, can't report.
    */
-  onError?: (failure: Failure) => void;
+  onError?: ((failure: Failure) => void) | undefined;
   /**
    * Names what to hide, added to the built-in names: password, token, secret,
    * pin, bvn and nin. A name is matched against a whole key or one of its words,
@@ -27,23 +27,23 @@ export interface Config {
    * Only the keys inside changes and each metadata are looked at. A secret in
    * reason, inside a text, or under a name such as passwd is sent as it is.
    */
-  redact?: readonly string[];
+  redact?: readonly string[] | undefined;
   /** How many events may wait in memory. If 0 or left out, 10,000. */
-  maxWaiting?: number;
+  maxWaiting?: number | undefined;
   /**
    * How long recordAndWait tries to save an event, in milliseconds, unless its
    * timeout option says otherwise. If 0 or left out, 5,000. At most
    * 2,147,483,647.
    */
-  waitTimeout?: number;
+  waitTimeout?: number | undefined;
   /** Checks and redacts events, but sends nothing. */
-  off?: boolean;
+  off?: boolean | undefined;
   /**
    * Sends the requests, instead of the fetch of Node.js. It must obey
    * redirect: "manual": a fetch that follows a redirect can hand the API key to
    * another address.
    */
-  fetch?: Fetch;
+  fetch?: Fetch | undefined;
 }
 
 // AbortSignal where there is one, so that the built types need no Node or DOM

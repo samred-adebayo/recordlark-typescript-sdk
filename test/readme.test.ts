@@ -84,20 +84,31 @@ test("that check is strict", async () => {
   expect(readFileSync(join(app.dir, "tsconfig.json"), "utf8")).toMatch(
     /^\s*"exactOptionalPropertyTypes": true,/m,
   );
-  const found = programs().find((block) =>
-    block.code.includes('process.env.RECORDLARK_URL ?? ""'),
-  );
+  // A setting that takes no undefined is an error under these settings.
   app.write(
-    "loose.mts",
-    (found?.code ?? "").replace(
-      'process.env.RECORDLARK_URL ?? ""',
-      "process.env.RECORDLARK_URL",
-    ),
+    "own.mts",
+    "function take(given: { a?: string }): void {\n  console.log(given);\n}\n" +
+      "take({ a: process.env.A });\n",
   );
-  const compiled = await app.compile("loose", ["loose.mts"], { noEmit: true });
+  const own = await app.compile("own", ["own.mts"], { noEmit: true });
+  expect(own.code).not.toBe(0);
+  expect(own.stdout).toContain("TS2379");
+
+  // The types of the package are really read.
+  const variable = "url: process.env.RECORDLARK_URL,";
+  const found = programs().find((block) => block.code.includes(variable));
+  expect(found).toBeDefined();
+  app.write("null.mts", (found?.code ?? "").replace(variable, "url: null,"));
+  const compiled = await app.compile("null", ["null.mts"], { noEmit: true });
   expect(compiled.code).not.toBe(0);
-  expect(compiled.stdout).toContain("TS2379");
+  expect(compiled.stdout).toContain("null.mts");
+  expect(compiled.stdout).toContain("TS2322");
 }, 60_000);
+
+test("the text names the usage limit and needs no empty text", () => {
+  expect(readme()).toContain("a usage limit is reached");
+  expect(readme()).not.toContain('?? ""');
+});
 
 // How many events the programs under each heading send, in their order.
 const sent: Record<string, number[]> = {

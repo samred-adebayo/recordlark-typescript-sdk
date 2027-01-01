@@ -128,8 +128,8 @@ test("no packed file names a person or a computer", () => {
 
 // An app that records one event each way.
 const settings = `{
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 }`;
 const event = `{ action: "user.login", actor: { id: "u1" } }`;
 const uses = `

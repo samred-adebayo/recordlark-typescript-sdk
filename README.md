@@ -35,8 +35,9 @@ For TypeScript:
 
 - install `@types/node`, and put `"node"` in `types` in `tsconfig.json`;
 - set `moduleResolution` to `nodenext` or `bundler`;
-- write `?? ""` after a value that may be missing, such as an environment
-  variable. An empty text counts as left out.
+- give a value that may be `undefined`, such as an environment variable, as it
+  is: it counts as left out. After one that may be `null`, such as
+  `request.headers.get("user-agent")`, write `?? undefined`.
 
 ## Record an event
 
@@ -47,8 +48,8 @@ the project's API key.
 import { Client } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 
 try {
@@ -88,8 +89,8 @@ on, such as before it pays money out.
 import { Client, NotConfirmedError } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 
 const event = {
@@ -107,7 +108,7 @@ for (let attempt = 1; attempt <= 2; attempt++) {
     break;
   } catch (error) {
     console.error(error);
-    // Only this error is worth another try.
+    // Only this error is worth another try at once.
     if (!(error instanceof NotConfirmedError)) break;
   }
 }
@@ -117,8 +118,10 @@ It sends the event at once and gives `{ id, sequence, hash }`. It tries for 5
 seconds, unless the `waitTimeout` setting or the `timeout` option says
 otherwise. It rejects with:
 
-- a `RefusedError`: the event will not be saved as it is. A wrong API key is
-  reported this way too;
+- a `RefusedError`: the event was not saved and is not sent again. It is not
+  valid, or the service did not take it. With the `reason`
+  `a usage limit is reached` nothing is wrong with the event, and the app can
+  send it again once there is room. A wrong API key is reported this way too;
 - a `ClosedError`: the client is closed;
 - a `NotConfirmedError`: the event may or may not be saved.
 
@@ -132,8 +135,8 @@ only once. A key that is used again with other content is refused.
 import { Client } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 
 async function shutDown() {
@@ -192,8 +195,8 @@ let client;
 export async function handler() {
   try {
     client ??= new Client({
-      url: process.env.RECORDLARK_URL ?? "",
-      apiKey: process.env.RECORDLARK_API_KEY ?? "",
+      url: process.env.RECORDLARK_URL,
+      apiKey: process.env.RECORDLARK_API_KEY,
     });
     client.record({
       action: "file.downloaded",
@@ -225,7 +228,9 @@ Events are sent in batches of up to 500, when 100 wait or the oldest has waited
 1 second. A batch that gets no answer, status 408, 429 or 5xx, or a 200 that
 cannot be read, is sent again after 1 second, then after twice as long each
 time, up to 30 seconds. Any other status, such as 401, loses the events of the
-batch. The service can also refuse single events. At most 10,000 events may wait
+batch. The service can also refuse single events, such as when
+`a usage limit is reached`. Such an event is not sent again. An app that kept it
+can record it again once there is room. At most 10,000 events may wait
 (`maxWaiting`).
 
 A wrong API key shows only when sending: the constructor and `record` don't
@@ -237,8 +242,8 @@ notice it.
 import { Client } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
   onError: ({ dedupeKey, action, error }) => {
     // Without dedupeKey and action, it is about all that was left at close or
     // at the end of the program.
@@ -276,7 +281,7 @@ can also stop the report: see the
 
 ## Refused events
 
-An event is refused, among other reasons, when:
+An event is wrong, and so refused, among other reasons, when:
 
 - `action` is missing, or `actor.id` is and the actor is not anonymous;
 - it has a field that is not known, or a value of the wrong type;
@@ -285,15 +290,18 @@ An event is refused, among other reasons, when:
   `Set`, an error or a function;
 - it is larger than 65,536 bytes of JSON.
 
+The service can also refuse a correct event, when a usage limit is reached.
+
 The `fields` of a `RefusedError` map a field name to what is wrong with it, and
-its `reason` is about the whole event.
+its `reason` is about what does not belong to one field, such as the size of the
+event or a usage limit.
 
 ```js
 import { Client, RefusedError } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 
 try {
@@ -333,8 +341,8 @@ list each spelling.
 import { Client } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
   redact: ["cardNumber", "card_number"],
 });
 

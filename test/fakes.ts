@@ -162,6 +162,8 @@ export interface ServiceReply {
   status: number;
   body?: string;
   headers?: Record<string, string>;
+  /** Sends the body and never ends the answer. */
+  unfinished?: boolean;
 }
 
 /** A fake service on 127.0.0.1 that notes every request. */
@@ -183,7 +185,8 @@ export async function service(replies: ServiceReply[] = []) {
       });
       const reply: ServiceReply = queue.shift() ?? save(path, body);
       response.writeHead(reply.status, reply.headers);
-      response.end(reply.body);
+      if (reply.unfinished) response.write(reply.body ?? "");
+      else response.end(reply.body);
     });
   });
   servers.push(server);

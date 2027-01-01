@@ -20,7 +20,7 @@ export interface RecordOptions {
    * The service saves only one event with the same key. If empty or left out,
    * the client makes one.
    */
-  dedupeKey?: string;
+  dedupeKey?: string | undefined;
 }
 
 /** The option of flush, close and recordAndWait. */
@@ -29,7 +29,7 @@ export interface WaitOptions {
    * How long to wait, in milliseconds, from 0 to 2,147,483,647. 0 means not to
    * wait.
    */
-  timeout?: number;
+  timeout?: number | undefined;
 }
 
 /**

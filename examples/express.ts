@@ -6,8 +6,8 @@ import express from "express";
 import { Client } from "recordlark";
 
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 const app = express();
 
@@ -19,10 +19,7 @@ app.post("/login", (request, response) => {
       actor: { id: "user-42" },
       // Send single headers by name, never all of them: they hold cookies and
       // the authorization header, which are not hidden.
-      context: {
-        ip: request.ip ?? "",
-        userAgent: request.get("user-agent") ?? "",
-      },
+      context: { ip: request.ip, userAgent: request.get("user-agent") },
     });
   } catch (error) {
     // The event was not taken. The request goes on.

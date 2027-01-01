@@ -2,7 +2,7 @@
 
 This package follows the Go SDK's names, rules, refusal texts and JSON (see
 [the decision](adr/0001-follow-the-go-sdk.md)). These are the places where it
-does not, and why. How events are sent is decided in
+does not, compared with the Go SDK at v0.1.1, and why. How events are sent is decided in
 [a second record](adr/0002-methods-and-errors-for-sending.md).
 
 ## Names and milliseconds
@@ -107,19 +107,19 @@ a list"). A field whose value is `undefined` is left out, whatever its name.
 Reason: Go's compiler refuses these. JavaScript does not, and a misspelled
 `redact` would send secrets.
 
-## U+0000 is refused anywhere in an event
+## The reason for a key with U+0000
 
-An event with the character U+0000 in any text or key that would be sent is
-refused, with the reason "must be text without the character U+0000".
-The Go SDK checks for it only in the dedupe key, and encodes an event that holds
-it.
+Both SDKs refuse an event with the character U+0000 in any text or key that
+would be sent. This package gives a key the reason for a text, "must be text
+without the character U+0000", where the Go SDK says
+"must not have a key with the character U+0000".
 
 Hidden values are not checked, because they are not sent. A key that holds the
 character is never repeated in an error: the error names the object that holds
 the key, such as `metadata` or `changes`. An unknown field at the top of the
 event has no such object, so the reason is then about the whole event.
 
-Reason: the service refuses such an event, so it is better refused at once.
+Reason: both SDKs name the object that holds such a key, so the text differs only in its words.
 
 ## null and unset fields
 
@@ -175,7 +175,8 @@ record would be missing without a word.
 
 A `tenant.id` of more than 255 characters is refused and does not count towards
 the size limit. The Go SDK counts it, so an ID long enough to take the event over
-65,536 bytes also gets "is larger than 65,536 bytes of JSON" there.
+65,536 bytes also gets "is larger than 65,536 bytes of JSON" there. It also
+counts a text that is refused for U+0000, which this package does not.
 
 Reason: the size is measured without the values that are refused.
 
