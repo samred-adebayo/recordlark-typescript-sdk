@@ -1,7 +1,9 @@
 // Compiles the examples against the installed package and runs them.
 
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
@@ -138,17 +140,72 @@ describe("the examples", () => {
     60_000,
   );
 
+  const request = `new Request("http://localhost/login", {
+  method: "POST",
+  headers: ${JSON.stringify(marked)},
+})`;
+
   // Calls the handler, then ends at once, so that nothing is sent later.
   const call = `
 import { POST } from "./out/nextjs-route.js";
-const request = new Request("http://localhost/login", {
-  method: "POST",
-  headers: ${JSON.stringify(marked)},
-});
-const response = await POST(request);
+const response = await POST(${request});
 console.log(response.status);
 process.exit(0);
 `;
+
+  // A build of a Next.js app loads the route, also without the variables.
+  test("the Next.js route loads without the variables", async () => {
+    app.write("load.mjs", 'await import("./out/nextjs-route.js");\n');
+    const ran = await app.node(["load.mjs"]);
+    expect(ran).toEqual({ code: 0, stdout: "", stderr: "" });
+  }, 60_000);
+
+  test("the Next.js requests share one client", async () => {
+    // The compiled route, with a Client that counts how many are made.
+    app.write(
+      "out/counted.js",
+      `import { Client as Real } from "recordlark";
+export let made = 0;
+export class Client extends Real {
+  constructor(config) {
+    super(config);
+    made++;
+  }
+}
+`,
+    );
+    const route = readFileSync(join(app.dir, "out/nextjs-route.js"), "utf8");
+    app.write(
+      "out/counted-route.js",
+      route.replace('from "recordlark"', 'from "./counted.js"'),
+    );
+    app.write(
+      "share.mjs",
+      `
+import * as counted from "./out/counted.js";
+import { POST } from "./out/counted-route.js";
+const send = () => POST(${request});
+console.log(counted.made);
+await Promise.all([send(), send(), send()]);
+console.log(counted.made);
+await send();
+console.log(counted.made);
+process.exit(0);
+`,
+    );
+    const { url, requests } = await service();
+    const ran = await app.node(["share.mjs"], variables(url));
+    expect(ran).toEqual({ code: 0, stdout: "0\n1\n1\n", stderr: "" });
+    expect(eventsIn(requests)).toHaveLength(4);
+  }, 60_000);
+
+  test("the Next.js handler answers without the variables", async () => {
+    app.write("call.mjs", call);
+    const ran = await app.node(["call.mjs"]);
+    expect(ran.code).toBe(0);
+    expect(ran.stdout).toBe("204\n");
+    expect(ran.stderr).toContain("recordlark: url is required unless off");
+  }, 60_000);
 
   test("the Next.js handler has sent its event when it returns", async () => {
     app.write("call.mjs", call);

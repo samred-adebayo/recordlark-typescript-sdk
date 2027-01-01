@@ -174,23 +174,32 @@ A signal such as `SIGTERM` ends a program without a report, so handle it and
 call `close` there. A server stops taking requests first.
 
 Some platforms stop a program between requests. Call `flush` there, at the end
-of each request:
+of each request.
+
+Make the client there on the first request, not when the file is loaded. A build
+can load your files where the two variables are not set, and the constructor
+then throws and stops the build. `next build` of Next.js, for one, loads every
+route file. Keep the client for the requests that follow, and await nothing
+between looking for it and making it, so that two requests at the same moment
+don't make two. If a variable is still missing at a request, the program below
+logs the error and goes on without the event.
 
 ```js
 import { Client } from "recordlark";
 
-const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
-});
+let client;
 
 export async function handler() {
-  client.record({
-    action: "file.downloaded",
-    occurredAt: new Date(),
-    actor: { id: "user-42" },
-  });
   try {
+    client ??= new Client({
+      url: process.env.RECORDLARK_URL ?? "",
+      apiKey: process.env.RECORDLARK_API_KEY ?? "",
+    });
+    client.record({
+      action: "file.downloaded",
+      occurredAt: new Date(),
+      actor: { id: "user-42" },
+    });
     await client.flush({ timeout: 2000 });
   } catch (error) {
     console.error(error);

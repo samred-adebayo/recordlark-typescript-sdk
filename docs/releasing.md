@@ -86,7 +86,7 @@ It prints `saved as` and the event's id. The program uses a fixed dedupe key and
 the time of the run, so the service refuses a second run as other content: change
 the key in `app.mjs` before you run it again.
 
-## Publish that same file
+## Before publishing: the account and the files
 
 ```sh
 cd "$release"
@@ -94,13 +94,32 @@ npm login
 npm whoami
 npm profile get
 npm publish --dry-run "./recordlark-$version.tgz"
+```
+
+Nothing is published yet. Read the output before you go on:
+
+- `npm whoami` names the account that should own the package.
+- In `npm profile get`, the `email` line holds the address that you are willing
+  to have public for good, marked as verified, and `two-factor auth` is not
+  disabled.
+- The dry run names `recordlark` and the version you mean to release. Its list
+  of files is these seven and no other: `LICENSE`, `README.md`, `package.json`,
+  `dist/index.cjs`, `dist/index.mjs`, `dist/index.d.cts` and `dist/index.d.mts`.
+
+If anything differs, do not publish: run `npm logout`, put it right, and start
+again from the step it belongs to.
+
+## Publish that same file
+
+Only after the checks above. **This cannot be undone.**
+
+```sh
 npm publish "./recordlark-$version.tgz"
 ```
 
-Everything before the last line can be stopped or repeated. **The last line
-cannot be undone.** If npm refuses the name as too close to another, stop:
-nothing was published, and the name needs a new decision. Do not use
-`npm stage publish` for the first release.
+If npm refuses the name as too close to another, stop: nothing was published,
+and the name needs a new decision. Do not use `npm stage publish` for the first
+release.
 
 ## After it
 
@@ -152,7 +171,8 @@ git push -u origin release-0.1.1
 gh pr create --base main --title "Release 0.1.1" --body "Raise the version to 0.1.1."
 ```
 
-After the merge, run the same steps from "Checks, in the checkout" on.
+After the merge, run the same steps from "Checks, in the checkout" on. That
+includes reading the account and the files before you publish.
 
 While the version starts with 0, a change that breaks apps raises the middle
 number. A change to the README also needs a new version to show on npm.

@@ -152,6 +152,17 @@ test("every program runs and delivers its events", async () => {
   }
 }, 120_000);
 
+// A build may load the file of a handler where the variables are not set.
+test("the program with a handler loads without the variables", async () => {
+  const found = programs().find((block) =>
+    block.code.includes("export async function handler"),
+  );
+  app.write("handler.mjs", found?.code ?? "");
+  app.write("load.mjs", 'await import("./handler.mjs");\n');
+  const ran = await app.node(["load.mjs"]);
+  expect(ran).toEqual({ code: 0, stdout: "", stderr: "" });
+}, 60_000);
+
 test("the block with require runs", async () => {
   app.write("required.cjs", required()[0]?.code ?? "");
   const ran = await app.node(["required.cjs"]);

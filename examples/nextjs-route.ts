@@ -4,13 +4,18 @@
 // server only: never import the client in a component that runs in a browser.
 import { Client } from "recordlark";
 
-const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
-});
+// The one client, made on the first request and not when this file is loaded:
+// next build loads every route file, also where the two variables are not set.
+let client: Client | undefined;
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    // Nothing is awaited between the look for the client and the making of it,
+    // so two requests at the same moment can't make two.
+    client ??= new Client({
+      url: process.env.RECORDLARK_URL ?? "",
+      apiKey: process.env.RECORDLARK_API_KEY ?? "",
+    });
     client.record({
       action: "user.login",
       occurredAt: new Date(),
