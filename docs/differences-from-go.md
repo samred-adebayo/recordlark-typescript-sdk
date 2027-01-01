@@ -124,9 +124,10 @@ Reason: the service refuses such an event, so it is better refused at once.
 In the fields of an event, `undefined`, `null` and `""` are not sent. A tenant,
 context, `onBehalfOf`, metadata, changes or list of targets with nothing to send
 is left out too, unless it is an object of a class that is refused (see
-[below](#values-javascript-would-drop-silently)). In a change, a `null` or `undefined` `from` or `to` is not sent. Inside
-metadata, `null` and `""` are data, a property that is `undefined` is left out,
-and an `undefined` item of a list becomes `null`.
+[below](#values-javascript-would-drop-silently)). In a change, a `null` or
+`undefined` `from` or `to` is not sent. Inside metadata, `null` and `""` are
+data, a property that is `undefined` is left out, and an `undefined` item of a
+list becomes `null`.
 
 Reason: a database row gives `null` where Go has a zero value, and JavaScript
 gives `undefined` for what was never set.
@@ -148,10 +149,10 @@ buffers without `toJSON`, invalid dates and circular references get the reason
 "cannot be written as JSON". An object with `toJSON` is sent as what that
 returns.
 
-So does an object of a class without `toJSON` when none of its properties has a
-value JSON can hold, such as a `Headers`, a `URLSearchParams` or an object with
-only `#private` fields. Pass its content instead, such as
-`Object.fromEntries(headers)`.
+An object of a class without `toJSON` is refused too, with the same reason, when
+none of its properties has a value JSON can hold, such as a `Headers`, a
+`URLSearchParams` or an object with only `#private` fields. Pass its content
+instead, such as `Object.fromEntries(headers)`.
 
 A tenant, actor, context, `onBehalfOf`, target or change is judged by its known
 fields: an object of a class is refused there only when it has no property of its
