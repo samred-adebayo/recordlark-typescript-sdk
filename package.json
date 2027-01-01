@@ -1,9 +1,19 @@
 {
   "name": "recordlark",
   "version": "0.1.0",
-  "private": true,
   "description": "Record audit events in Recordlark from a Node.js server.",
+  "keywords": [
+    "audit",
+    "audit-log",
+    "audit-trail",
+    "events",
+    "nodejs",
+    "recordlark"
+  ],
+  "homepage": "https://github.com/samred-adebayo/recordlark-typescript-sdk#readme",
+  "bugs": "https://github.com/samred-adebayo/recordlark-typescript-sdk/issues",
   "license": "MIT",
+  "repository": "git+https://github.com/samred-adebayo/recordlark-typescript-sdk.git",
   "files": [
     "dist"
   ],
@@ -26,7 +36,14 @@
     "build": "vp pack"
   },
   "devDependencies": {
+    "@nestjs/common": "12.8.0",
+    "@nestjs/core": "12.8.0",
+    "@nestjs/platform-express": "12.8.0",
+    "@types/express": "5.0.6",
     "@types/node": "^22.20.8",
+    "express": "5.3.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
     "typescript": "~7.1.2",
     "vite-plus": "1.12.0"
   },
