@@ -3,10 +3,11 @@
 // with Node.js 24 or later.
 import { Client } from "recordlark";
 
-// An empty text counts as left out, and the client then says what is missing.
+// A variable that is not set counts as left out, as an empty one does, and the
+// client then says what is missing.
 const client = new Client({
-  url: process.env.RECORDLARK_URL ?? "",
-  apiKey: process.env.RECORDLARK_API_KEY ?? "",
+  url: process.env.RECORDLARK_URL,
+  apiKey: process.env.RECORDLARK_API_KEY,
 });
 
 try {

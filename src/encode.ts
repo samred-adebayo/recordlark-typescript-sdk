@@ -37,8 +37,11 @@ const longTenantID = "must be at most 255 characters";
 const notJSON = "cannot be written as JSON";
 const tooBig = "is larger than 65,536 bytes of JSON";
 
-// The reasons the Go SDK does not have.
+// For a key, the Go SDK has another text: "must not have a key with the
+// character U+0000".
 const hasNul = "must be text without the character U+0000";
+
+// The reasons the Go SDK does not have.
 const notKnown = "is not a known field";
 const notString = "must be a string";
 const notObject = "must be an object";
@@ -46,13 +49,18 @@ const notList = "must be a list";
 const badTime = "must be a Date or a time such as 2026-12-24T22:10:03Z";
 
 /**
- * An event that will not be saved as it is. It never holds the value of a field.
+ * An event that was not saved and is not sent again: it is not valid as it is,
+ * or the service did not take it, for example because a usage limit is reached.
+ * It never holds the value of a field.
  */
 export class RefusedError extends Error {
   override name = "RefusedError";
   /** Maps a dotted field name, such as actor.id, to the reason. */
   readonly fields: Record<string, string>;
-  /** About the whole event, such as its size. Empty if there is none. */
+  /**
+   * About what does not belong to one field, such as the size of the event or a
+   * usage limit. Empty if there is none.
+   */
   readonly reason: string;
 
   constructor(fields: Record<string, string>, reason = "") {

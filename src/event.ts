@@ -17,16 +17,16 @@ export interface Event {
    * A Date, or a full time as text, such as 2026-12-24T23:10:03+01:00, which is
    * sent as written.
    */
-  occurredAt?: Date | string;
-  outcome?: Outcome;
-  reason?: string;
-  tenant?: Tenant;
+  occurredAt?: Date | string | undefined;
+  outcome?: Outcome | undefined;
+  reason?: string | undefined;
+  tenant?: Tenant | undefined;
   actor: Actor;
-  targets?: Target[];
-  changes?: Changes;
-  context?: Context;
+  targets?: Target[] | undefined;
+  changes?: Changes | undefined;
+  context?: Context | undefined;
   /** Anything else worth keeping. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 /**
@@ -36,8 +36,8 @@ export interface Event {
  * Headers, is refused.
  */
 export interface Tenant {
-  id?: string;
-  name?: string;
+  id?: string | undefined;
+  name?: string | undefined;
 }
 
 /** What kind of thing did an action. An actor with no type is a user. */
@@ -53,27 +53,27 @@ export type Outcome = "success" | "failure" | "denied";
 
 /** Who did the action. */
 export interface Actor {
-  type?: ActorType;
-  id?: string;
-  name?: string;
-  email?: string;
-  onBehalfOf?: Party;
-  metadata?: Record<string, unknown>;
+  type?: ActorType | undefined;
+  id?: string | undefined;
+  name?: string | undefined;
+  email?: string | undefined;
+  onBehalfOf?: Party | undefined;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 /** The one an actor acts on behalf of. */
 export interface Party {
-  type?: ActorType;
-  id?: string;
-  name?: string;
+  type?: ActorType | undefined;
+  id?: string | undefined;
+  name?: string | undefined;
 }
 
 /** One thing the action touched. */
 export interface Target {
-  type?: string;
-  id?: string;
-  name?: string;
-  metadata?: Record<string, unknown>;
+  type?: string | undefined;
+  id?: string | undefined;
+  name?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 /** What an action changed, by the name of each field. */
@@ -90,11 +90,11 @@ export interface Change {
 
 /** Where the action came from. */
 export interface Context {
-  ip?: string;
-  userAgent?: string;
-  service?: string;
-  sessionId?: string;
-  requestId?: string;
+  ip?: string | undefined;
+  userAgent?: string | undefined;
+  service?: string | undefined;
+  sessionId?: string | undefined;
+  requestId?: string | undefined;
   /** The dedupe key of the earlier event that led to this one. */
-  causedBy?: string;
+  causedBy?: string | undefined;
 }

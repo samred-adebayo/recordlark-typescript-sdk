@@ -13,8 +13,8 @@ export async function POST(request: Request): Promise<Response> {
     // Nothing is awaited between the look for the client and the making of it,
     // so two requests at the same moment can't make two.
     client ??= new Client({
-      url: process.env.RECORDLARK_URL ?? "",
-      apiKey: process.env.RECORDLARK_API_KEY ?? "",
+      url: process.env.RECORDLARK_URL,
+      apiKey: process.env.RECORDLARK_API_KEY,
     });
     client.record({
       action: "user.login",
@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
       actor: { id: "user-42" },
       // Send single headers by name, never all of them: they hold cookies and
       // the authorization header, which are not hidden.
-      context: { userAgent: request.headers.get("user-agent") ?? "" },
+      context: { userAgent: request.headers.get("user-agent") ?? undefined },
     });
     // A platform may stop the program after the response, so send now. The
     // timeout keeps the request from waiting as long as the service is down.

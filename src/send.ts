@@ -15,6 +15,7 @@ const requestLimit = 60_000;
 export const notValid = "the service says the event is not valid";
 export const otherContent =
   "the dedupe key was used for an event with other content";
+export const limitReached = "a usage limit is reached";
 export const redirected =
   "the service answered with a redirect, which is not followed; check URL";
 
@@ -241,6 +242,8 @@ function refusal(
     }
     case "conflict":
       return new RefusedError({}, otherContent);
+    case "limit":
+      return new RefusedError({}, limitReached);
     case "too_large":
       return new RefusedError({}, "is larger than 65,536 bytes of JSON");
     default:

@@ -127,6 +127,7 @@ test.each([
   [409, "", "the dedupe key was used for an event with other content"],
   [401, "", "the service refused the API key"],
   [400, "", "the service could not read the event"],
+  [402, '{"message":"MARKER","reason":"limit"}', "a usage limit is reached"],
 ])("refuses on status %i with %j", async (status, body, text) => {
   const { fetch, calls } = scripted([{ status, body: body || undefined! }]);
   const reports = collect();
@@ -150,6 +151,83 @@ test.each([
   const client = make({ fetch });
   const error = await rejection(client.recordAndWait(event));
   expect(error).toMatchObject({ name: "NotConfirmedError", message });
+  expect(calls).toHaveLength(1);
+});
+
+const notALimit = `${notConfirmed}the last try got status 402`;
+
+test.each([
+  [402, ""],
+  [402, '{"message":"elsewhere"}'],
+  [402, '{"message":"limit","reason":"elsewhere"}'],
+  [402, '{"reason":"Limit"}'],
+  [402, '{"reason":["limit"]}'],
+  [402, '{"data":{"reason":"limit"}}'],
+  [402, '{"reason":"limit"'],
+  [402, "<p>limit</p>"],
+  [402, "null"],
+  [402, "[]"],
+  [402, '"limit"'],
+  [403, '{"reason":"limit"}'],
+])("status %i with %j is not a usage limit", async (status, body) => {
+  const { fetch, calls } = scripted([{ status, body: body || undefined! }]);
+  const client = make({ fetch });
+  const error = await rejection(client.recordAndWait(event));
+  expect(error).toMatchObject({
+    name: "NotConfirmedError",
+    message: `${notConfirmed}the last try got status ${status}`,
+  });
+  expect(calls).toHaveLength(1);
+});
+
+// An answer of 402 of an app's own fetch, with this text().
+const limitAnswer =
+  (text: () => Promise<string>): Reply =>
+  () =>
+    Promise.resolve({ status: 402, text });
+
+test.each<[string, () => Promise<string>]>([
+  [
+    "throws",
+    () => {
+      throw new Error("MARKER");
+    },
+  ],
+  ["rejects", () => Promise.reject(new Error("MARKER"))],
+  ["gives no text", () => Promise.resolve({ reason: "limit" } as never)],
+])("ends at once on a 402 whose text() %s", async (_name, text) => {
+  const { fetch, calls } = scripted([limitAnswer(text)]);
+  const client = make({ fetch });
+  const error = await rejection(client.recordAndWait(event));
+  expect(error).toMatchObject({
+    name: "NotConfirmedError",
+    message: notALimit,
+  });
+  expect(calls).toHaveLength(1);
+});
+
+test.each([
+  ["the timeout", 200, 200],
+  ["60 seconds of a longer timeout", 120_000, 60_000],
+])("a 402 body that never ends ends at %s", async (_name, timeout, ms) => {
+  useClock();
+  const never = () => new Promise<string>(() => {});
+  const { fetch, calls } = scripted([limitAnswer(never)]);
+  const client = make({ fetch });
+  let done = false;
+  const error = rejection(client.recordAndWait(event, { timeout })).finally(
+    () => {
+      done = true;
+    },
+  );
+  await advance(ms - 1);
+  expect(done).toBe(false);
+  await advance(1);
+  expect(await error).toMatchObject({
+    name: "NotConfirmedError",
+    message: notALimit,
+  });
+  await advance(timeout);
   expect(calls).toHaveLength(1);
 });
 
@@ -223,6 +301,37 @@ describe("over HTTP", () => {
     expect(Buffer.from(header, "latin1").toString("utf8")).toBe("Zoë 東京");
   });
 
+  test("rejects with a RefusedError when a usage limit is reached", async () => {
+    const server = await service([
+      { status: 402, body: '{"message":"MARKER","reason":"limit"}' },
+    ]);
+    const client = make({ url: server.url });
+    const error = await rejection(client.recordAndWait(event));
+    expect(error).toMatchObject({
+      name: "RefusedError",
+      message: "event refused: a usage limit is reached",
+      reason: "a usage limit is reached",
+      fields: {},
+    });
+    expect(server.requests).toHaveLength(1);
+    expect(client.notSaved()).toBe(1);
+  });
+
+  test("gives up on a 402 body that never ends", async () => {
+    const server = await service([
+      { status: 402, body: '{"reason":"limit"}', unfinished: true },
+    ]);
+    const client = make({ url: server.url });
+    const error = await rejection(
+      client.recordAndWait(event, { timeout: 500 }),
+    );
+    expect(error).toMatchObject({
+      name: "NotConfirmedError",
+      message: notALimit,
+    });
+    expect(server.requests).toHaveLength(1);
+  });
+
   test.each([301, 302, 303, 307, 308])(
     "does not follow a redirect of status %i",
     async (status) => {
@@ -253,6 +362,8 @@ test("no error holds a secret", async () => {
       }),
     },
     { status: 404, body: `MARKER ${apiKey}` },
+    { status: 402, body: `{"message":"MARKER ${apiKey}","reason":"limit"}` },
+    { status: 402, body: `{"message":"MARKER ${apiKey}","reason":"other"}` },
     () => Promise.reject(new Error(`MARKER ${apiKey} EVENT-VALUE`)),
   ];
   for (const reply of replies) {
@@ -263,7 +374,7 @@ test("no error holds a secret", async () => {
   }
   await advance(5000);
   await settle();
-  expect(errors).toHaveLength(3);
+  expect(errors).toHaveLength(5);
   for (const error of errors) {
     const text = [
       String(error),

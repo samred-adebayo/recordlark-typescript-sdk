@@ -20,8 +20,8 @@ import { Client, type Event } from "recordlark";
 @Injectable()
 class Audit implements OnApplicationShutdown {
   readonly #client = new Client({
-    url: process.env.RECORDLARK_URL ?? "",
-    apiKey: process.env.RECORDLARK_API_KEY ?? "",
+    url: process.env.RECORDLARK_URL,
+    apiKey: process.env.RECORDLARK_API_KEY,
   });
 
   record(event: Event): void {
@@ -59,7 +59,7 @@ class LoginController {
       action: "user.login",
       occurredAt: new Date(),
       actor: { id: "user-42" },
-      context: { ip: ip ?? "", userAgent: userAgent ?? "" },
+      context: { ip, userAgent },
     });
   }
 }

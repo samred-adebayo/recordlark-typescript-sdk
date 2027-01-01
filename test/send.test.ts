@@ -75,6 +75,12 @@ test.each([
   [{ reason: "new_reason" }, unknown, {}],
   [{ reason: 5 }, unknown, {}],
   [{}, unknown, {}],
+  [
+    { reason: "limit", message: "MARKER", errors: { action: "MARKER" } },
+    "a usage limit is reached",
+    {},
+  ],
+  [{ reason: "limits" }, unknown, {}],
 ])("the refusal %j", async (answer, text, fields) => {
   const { reports, calls } = await one([
     results({ status: "refused", ...answer }),
@@ -85,6 +91,60 @@ test.each([
     fields,
   });
   expect(calls).toHaveLength(1);
+});
+
+test("a usage limit loses only its event, which is not sent again", async () => {
+  useClock();
+  const reports = collect();
+  const { fetch, calls } = scripted([
+    results(
+      saved,
+      { status: "refused", reason: "limit" },
+      { status: "refused", reason: "limits" },
+      saved,
+    ),
+  ]);
+  const client = make({ fetch, onError: reports.onError });
+  for (const key of ["a", "b", "c", "d"]) {
+    client.record(event, { dedupeKey: key });
+  }
+  const flushed = rejection(client.flush());
+  await advance(0);
+  await flushed;
+  expect(reports.failures.map((failure) => failure.dedupeKey)).toEqual([
+    "b",
+    "c",
+  ]);
+  expect(reports.messages()).toEqual([
+    "event refused: a usage limit is reached",
+    `event refused: ${unknown}`,
+  ]);
+  expect(reports.failures[0]?.error).toMatchObject({
+    name: "RefusedError",
+    reason: "a usage limit is reached",
+    fields: {},
+  });
+  expect(calls).toHaveLength(1);
+  await advance(60_000);
+  expect(calls).toHaveLength(1);
+  expect(client.notSaved()).toBe(2);
+});
+
+test.each([
+  ["no body", undefined],
+  ["the body of a usage limit", '{"message":"MARKER","reason":"limit"}'],
+])("drops the whole batch after status 402 with %s", async (_name, body) => {
+  const reports = collect();
+  const { fetch, calls } = scripted([
+    body === undefined ? 402 : { status: 402, body },
+  ]);
+  const client = make({ fetch, onError: reports.onError });
+  for (const key of ["a", "b"]) client.record(event, { dedupeKey: key });
+  await client.flush().catch(() => {});
+  const message = "recordlark: the service answered with status 402";
+  expect(reports.messages()).toEqual([message, message]);
+  expect(calls).toHaveLength(1);
+  expect(client.notSaved()).toBe(2);
 });
 
 test.each([
@@ -315,6 +375,18 @@ describe("secrets", () => {
       }),
     ],
     ["a status", { status: 400, body: `{"message":"MARKER ${apiKey}"}` }],
+    [
+      "a usage limit",
+      results({
+        status: "refused",
+        reason: "limit",
+        message: `MARKER ${apiKey}`,
+      }),
+    ],
+    [
+      "a 402 for the batch",
+      { status: 402, body: `{"message":"MARKER ${apiKey}","reason":"limit"}` },
+    ],
     [
       "an error of fetch",
       () => Promise.reject(new Error(`MARKER ${apiKey} EVENT-VALUE`)),

@@ -10,6 +10,7 @@ import {
   headersFor,
   isRedirect,
   isRetried,
+  limitReached,
   notValid,
   otherContent,
   parse,
@@ -85,7 +86,7 @@ async function tries(
         url,
         headers,
         json,
-        [200, 201, 422],
+        [200, 201, 402, 422],
         over.signal,
       );
       if (answer !== undefined) {
@@ -116,6 +117,10 @@ function read(answer: Answer, apiKey: string): Saved | undefined {
       others,
       Object.keys(others).length > 0 ? "" : notValid,
     );
+  }
+  // Only a body that says so is a usage limit. Nothing else of it is used.
+  if (status === 402 && asObject(parse(text))?.["reason"] === "limit") {
+    throw new RefusedError({}, limitReached);
   }
   if (status === 409) throw new RefusedError({}, otherContent);
   if (status === 401) {
